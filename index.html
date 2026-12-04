@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Жолоочийн туслах</title>
+</head>
+<body>
+<script>
+window.API_URL = 'https://script.google.com/macros/s/AKfycby622ifQKH8OylQYUBqL8Iu1Zn7fPn-bMVcu3j-AZgqTSJdkhtgQ3heNwDUdwVT21ldTg/exec';
+</script>
+<script>
+/* Жолоочийн туслах: чатын хуудас (v9, 📷 дотор ХАБ). Netlify болон Apps Script хоёулаа энэ кодыг ачаалдаг. */
+(function () {
+var API_URL = window.API_URL || '__API_URL__';
+
+var CSS = [
+  '*{box-sizing:border-box}html,body{margin:0;height:100%}',
+  'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#eef1f4;color:#1d2329;display:flex;flex-direction:column}',
+  '#boot{display:none}',
+  'header{background:#1f4e5f;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}',
+  'header .title{font-weight:600;font-size:16px;flex:1}',
+  'header .tag{font-size:11px;background:#f2c14e;color:#222;padding:2px 6px;border-radius:4px;margin-left:6px}',
+  'header .who{font-size:12px;background:rgba(255,255,255,.15);padding:4px 8px;border-radius:12px;cursor:pointer}',
+  '#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}',
+  '.b{max-width:84%;padding:9px 12px;border-radius:16px;font-size:15px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}',
+  '.bot{background:#fff;align-self:flex-start;border-bottom-left-radius:4px;box-shadow:0 1px 1px rgba(0,0,0,.06)}',
+  '.me{background:#2f80ed;color:#fff;align-self:flex-end;border-bottom-right-radius:4px}',
+  '.warn{background:#fff4e0;border:1px solid #f2c14e}.ok{background:#e7f6ec;border:1px solid #7cc79a}',
+  '.me img{display:block;max-width:200px;border-radius:10px}',
+  '.typing{color:#888}.typing span{display:inline-block;animation:blink 1.2s infinite}',
+  '.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}',
+  '@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}',
+  '#quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 6px}',
+  '#quick button,#base button{border:1px solid #2f80ed;background:#fff;color:#2f80ed;border-radius:18px;padding:8px 14px;font-size:14px;cursor:pointer}',
+  '#quick button.main{background:#2f80ed;color:#fff}',
+  '#base{display:flex;gap:6px;padding:0 12px 8px;overflow-x:auto}',
+  '#base button{border-color:#c9d3dc;color:#34495e;white-space:nowrap;padding:6px 12px;font-size:13px}',
+  'footer{display:flex;gap:6px;padding:8px;background:#fff;border-top:1px solid #dde2e7}',
+  'footer input[type=text]{flex:1;border:1px solid #cfd6dd;border-radius:20px;padding:10px 14px;font-size:16px;outline:none}',
+  'footer input[type=text]:disabled{background:#f3f5f7}',
+  '.icon{width:42px;height:42px;border-radius:50%;border:none;background:#2f80ed;color:#fff;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center}',
+  '.icon.cam{background:#1f4e5f}.icon.mic{background:#6c5ce7}.icon:disabled{background:#b9c3cc}#file{display:none}',
+  '.icon.rec{background:#e74c3c;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.55}}'
+].join('\n');
+
+var HTML = [
+  '<header><div class="title">Жолоочийн туслах</div>',
+  '<div class="who" id="who" style="display:none"></div></header>',
+  '<div id="msgs"></div><div id="quick"></div><div id="base" style="display:none"></div>',
+  '<footer><button class="icon cam" id="camBtn" title="Зураг явуулах (падаан, цэнэг, түлш)" disabled>📷</button>',
+  '<button class="icon mic" id="micBtn" title="Дуугаар бичих" disabled>🎤</button>',
+  '<input type="text" id="txt" placeholder="Бичих..." disabled autocomplete="off">',
+  '<button class="icon" id="sendBtn" disabled>➤</button>',
+  '<input type="file" id="file" accept="image/*"></footer>'
+].join('');
+
+var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+if (!document.querySelector('meta[name=viewport]')) {
+  var mv = document.createElement('meta'); mv.name = 'viewport';
+  mv.content = 'width=device-width, initial-scale=1, maximum-scale=1'; document.head.appendChild(mv);
+}
+var wrap = document.createElement('div'); wrap.innerHTML = HTML;
+while (wrap.firstChild) document.body.appendChild(wrap.firstChild);
+
+/* ---------- Төлөв ---------- */
+var S = { driver: null, first: '', car: null, drivers: [], cars: [], token: null, mode: null, history: [], lastPhoto: '' };
+var logQueue = [], logTimer = null;
+
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function el(id) { return document.getElementById(id); }
+function firstName(n) { return String(n || '').replace(/\s*\(.*?\)\s*/g, '').replace(/^[^\s.]{1,3}\.\s*/, '').trim(); }
+
+/* ---------- API ---------- */
+function api(action, args, ok, bad) {
+  fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: action, args: args || [] })
+  }).then(function (r) { return r.json(); })
+    .then(function (j) { if (j.ok) { if (ok) ok(j.data); } else (bad || fail)(new Error(j.error)); })
+    .catch(function () { (bad || fail)(new Error('Сүлжээ тасарсан бололтой. Интернэтээ шалгаад дахин оролдоорой.')); });
+}
+
+/* ---------- UI ---------- */
+function scrollDown() { var m = el('msgs'); m.scrollTop = m.scrollHeight; }
+function bubble(cls, text) {
+  var d = document.createElement('div'); d.className = 'b ' + cls; d.textContent = text;
+  el('msgs').appendChild(d); scrollDown(); return d;
+}
+function bot(text, cls) { bubble('bot' + (cls ? ' ' + cls : ''), text); log('Бот', text); }
+function me(text) { bubble('me', text); log('Жолооч', text); }
+function meImage(src) {
+  var d = document.createElement('div'); d.className = 'b me';
+  var img = document.createElement('img'); img.src = src; d.appendChild(img);
+  el('msgs').appendChild(d); scrollDown();
+}
+function typing(on, text) {
+  var t = el('typingBubble');
+  if (on && !t) {
+    t = document.createElement('div'); t.id = 'typingBubble'; t.className = 'b bot typing';
+    t.innerHTML = (text ? text + ' ' : '') + '<span>●</span><span>●</span><span>●</span>';
+    el('msgs').appendChild(t); scrollDown();
+  } else if (!on && t) { t.remove(); }
+}
+function quick(buttons) {
+  var q = el('quick'); q.innerHTML = '';
+  (buttons || []).forEach(function (b) {
+    var x = document.createElement('button');
+    x.textContent = b.label; if (b.main) x.className = 'main';
+    x.onclick = function () { q.innerHTML = ''; if (!b.silent) me(b.label); b.fn(); };
+    q.appendChild(x);
+  });
+  scrollDown();
+}
+function enableInput(on, ph) {
+  el('txt').disabled = !on; el('sendBtn').disabled = !on;
+  el('txt').placeholder = ph || 'Чөлөөтэй бичээрэй...';
+}
+function updateWho() {
+  var w = el('who');
+  if (S.driver) { w.style.display = ''; w.textContent = S.first + (S.car ? ' · ' + S.car : '') + ' ✎'; }
+  else w.style.display = 'none';
+  el('camBtn').disabled = !(S.driver && S.car);
+  el('micBtn').disabled = !(S.driver && S.car);
+}
+function showBase(on) {
+  var b = el('base'); b.style.display = on ? 'flex' : 'none';
+  if (!on || b.childNodes.length) return;
+  [
+    ['📷 Зураг', photoMenu],
+    ['🔧 Сэлбэг хэрэгтэй', partsStart],
+    ['💬 Менежерт', managerStart]
+  ].forEach(function (a) {
+    var x = document.createElement('button'); x.textContent = a[0]; x.onclick = a[1]; b.appendChild(x);
+  });
+}
+
+/* ---------- Чат бүртгэл ---------- */
+function log(who, msg, photo) {
+  logQueue.push({ driver: S.driver || '', car: S.car || '', who: who, msg: msg, photo: photo || '' });
+  clearTimeout(logTimer); logTimer = setTimeout(flushLog, 1500);
+}
+function flushLog() {
+  if (!logQueue.length) return;
+  var batch = logQueue; logQueue = [];
+  api('logChat', [batch], null, function () { logQueue = batch.concat(logQueue); });
+}
+
+function fail(err) {
+  typing(false);
+  bot('Өө, алдаа гарчихлаа: ' + (err && err.message ? err.message : err), 'warn');
+  S.mode = null; enableInput(true);
+}
+
+/* ---------- Танилцах: эхлээд машин, дараа нь жолооч ---------- */
+function start(data) {
+  S.drivers = data.drivers; S.cars = data.cars;
+  var saved = store('driver');
+  var known = S.drivers.filter(function (d) { return d.name === saved; })[0];
+  if (known) {
+    setDriver(known.name);
+    var car = store('car') || known.car;
+    if (!S.cars.some(function (c) { return c.no === car; })) car = known.car;
+    S.car = car; store('car', car); updateWho();
+    bot('Сайн байна уу, ' + S.first + '! 👋 Падаан, цэнэг, түлшний зураг байвал 📷 дараад явуулаарай.');
+    ready(true);
+    habReminder();
+  } else {
+    bot('Сайн байна уу! 👋 Би жолооч нарт туслах бот байна. Падаан, цэнэг, түлшний зураг бүртгэх, сэлбэгийн хэрэгцээ авах, менежерт мэдээлэл дамжуулахад тусална.');
+    askDriver();
+  }
+}
+function setDriver(name) { S.driver = name; S.first = firstName(name); store('driver', name); updateWho(); }
+
+/* Шинээр нэвтрэх: машины дугаараас эхэлнэ */
+function askDriver() {
+  S.driver = null; S.car = null; S.pendingCar = null; S.history = []; updateWho(); showBase(false); quick([]);
+  S.mode = 'car';
+  bot('Эхлээд машиныхаа дугаарыг бичээрэй 🚛 (жишээ нь 527)');
+  quick([{ label: '📋 Машины жагсаалт', fn: showAllCars }]);
+  enableInput(true, 'Машины дугаар… (жишээ нь 527)');
+}
+
+function normName(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[\s.\-]/g, ''); }
+function lev(a, b) {
+  var m = a.length, n = b.length, d = [], i, j;
+  for (i = 0; i <= m; i++) d[i] = [i];
+  for (j = 0; j <= n; j++) d[0][j] = j;
+  for (i = 1; i <= m; i++) for (j = 1; j <= n; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+function findDrivers(text) {
+  var t = String(text).trim(), ini = '', given = t;
+  var m = /^([^\s.]{1,2})(?:\.\s*|\s+)(.+)$/.exec(t);
+  if (m) { ini = m[1].toLowerCase(); given = m[2]; }
+  var g = normName(given), full = normName(t);
+  if (g.length < 2) return [];
+  var best = 0, out = [];
+  S.drivers.forEach(function (d) {
+    var dg = normName(firstName(d.name)), di = ((/^([^\s.]{1,3})\./.exec(d.name) || [])[1] || '').toLowerCase();
+    var sc = 0;
+    if (normName(d.name) === full) sc = 12;
+    else if (dg === g) sc = 10;
+    else if (g.length >= 3 && dg.indexOf(g) === 0) sc = 6;
+    else if (g.length >= 4 && lev(dg, g) <= 1) sc = 5;
+    else if (g.length >= 5 && lev(dg, g) <= 2) sc = 3;
+    else if (g.length >= 4 && dg.indexOf(g) > 0) sc = 2;
+    if (sc && sc < 12 && ini && di && di === ini) sc += 1;
+    if (sc > best) { best = sc; out = [d]; } else if (sc && sc === best) out.push(d);
+  });
+  return out;
+}
+function findCars(text) {
+  var dg = String(text).replace(/\D/g, ''), t = normName(text);
+  return S.cars.filter(function (x) {
+    return normName(x.no) === t || (dg.length >= 2 && x.no.replace(/\D/g, '').slice(-dg.length) === dg);
+  });
+}
+function routeCar(text) {
+  var c = findCars(text);
+  if (c.length === 1) { chooseCar(c[0].no); return; }
+  bot(c.length > 1 ? 'Хэд хэдэн машин таарч байна. Аль нь вэ?' : 'Ийм дугаартай машин олдсонгүй 🤔 Доороос сонгоорой.');
+  quick((c.length > 1 ? c : S.cars).map(function (x) { return { label: x.no, fn: function () { chooseCar(x.no); } }; }));
+}
+function showAllCars() {
+  S.mode = 'car';
+  bot('Аль машин бэ? Дугаарыг нь бичих эсвэл доороос сонгоорой.');
+  quick(S.cars.map(function (c) { return { label: c.no, fn: function () { chooseCar(c.no); } }; }));
+  enableInput(true, 'Машины дугаар…');
+}
+function chooseCar(no) {
+  if (S.driver) { setCar(no); return; }
+  S.pendingCar = no; S.mode = null;
+  var owner = S.drivers.filter(function (d) { return d.car === no; })[0];
+  if (!owner) { askNameForCar(); return; }
+  enableInput(false);
+  bot(no + ' машин: ' + owner.name + '. Та мөн үү?');
+  quick([
+    { label: '✅ Тийм, би ' + firstName(owner.name), main: true, fn: function () {
+        setDriver(owner.name); bot('Сайн уу, ' + S.first + '! 👋'); takeCar();
+      } },
+    { label: 'Үгүй, өөр хүн', fn: askNameForCar }
+  ]);
+}
+function askNameForCar() {
+  S.mode = 'name';
+  bot('За, нэрээ бичээд явуулаарай 🙂');
+  enableInput(true, 'Нэрээ бичих… (жишээ нь Отгонбаяр)');
+}
+function routeName(text) {
+  var c = findDrivers(text);
+  if (c.length === 1) { pickDriver(c[0]); return; }
+  if (c.length > 1) {
+    bot('Ийм нэртэй ' + c.length + ' жолооч байна. Аль нь вэ?');
+    quick(c.map(function (d) { return { label: d.name, fn: function () { pickDriver(d); } }; })
+      .concat([{ label: '📋 Бүх жагсаалт', fn: showAllDrivers }]));
+    return;
+  }
+  bot('Уучлаарай, "' + text + '" гэсэн нэр жагсаалтаас олдсонгүй 🤔 Дахин бичээд үзээрэй, эсвэл жагсаалтаас сонгоорой.');
+  quick([{ label: '📋 Жагсаалтаас сонгох', main: true, fn: showAllDrivers }]);
+}
+function showAllDrivers() {
+  bot('Нэрээ сонгоорой:');
+  quick(S.drivers.map(function (d) { return { label: d.name, fn: function () { pickDriver(d); } }; }));
+}
+function pickDriver(d) {
+  S.mode = null; setDriver(d.name);
+  bot('Сайн уу, ' + S.first + '! 👋');
+  if (S.pendingCar) takeCar(); else askCar(d.car);
+}
+function takeCar() { var c = S.pendingCar; S.pendingCar = null; setCar(c); }
+
+/* Танигдсан жолооч: өнөөдрийн машинаа батална */
+function askCar(defaultCar) {
+  enableInput(false);
+  if (!defaultCar) { showAllCars(); return; }
+  bot('Өнөөдөр ' + defaultCar + ' машинтай явж байна уу?');
+  quick([
+    { label: '✅ Тийм, ' + defaultCar, main: true, fn: function () { setCar(defaultCar); } },
+    { label: '🚛 Өөр машин', fn: showAllCars },
+    { label: 'Би ' + S.first + ' биш', fn: askDriver }
+  ]);
+}
+function setCar(no) { S.mode = null; S.car = no; store('car', no); updateWho(); ready(); }
+
+function ready(silent) {
+  S.mode = null;
+  if (!silent) {
+    if (S.readyOnce) bot('Болж байна. Одоо ' + S.car + ' машинаар бүртгэнэ 👍');
+    else bot('Болж байна, ' + S.first + '. Падаан, цэнэг, түлшний зураг байвал 📷 дараад явуулаарай. Сэлбэг хэрэгтэй бол 🔧 дарна уу. Асуудал, асуух зүйлээ энд бичиж эсвэл 🎤 дараад хэлж болно. 🙂\nМашин эсвэл хүн солих бол дээрх нэр дээр дараарай.');
+  }
+  var first = !S.readyOnce;
+  S.readyOnce = true;
+  showBase(true); enableInput(true);
+  if (first && !silent) habReminder();
+  log('Систем', 'Нэвтэрлээ: ' + S.driver + ' · ' + S.car);
+}
+
+el('who').onclick = function () {
+  if (!S.driver) { askDriver(); return; }
+  bot('Юуг солих вэ?');
+  quick([
+    { label: '🚛 Машин солих', fn: showAllCars },
+    { label: '👤 Өөр хүн', fn: askDriver },
+    { label: 'Болих', fn: function () { enableInput(true); } }
+  ]);
+};
+
+/* ---------- Чөлөөт яриа ---------- */
+function userSays(text) { me(text); route(text); }
+
+function route(text) {
+  quick([]);
+  if (S.mode === 'name') { routeName(text); return; }
+  if (S.mode === 'car') { routeCar(text); return; }
+  if (S.mode === 'confirm') {
+    if (/^(тийм|зөв|за|ok|ок|болсон|yes|тиймээ|зөв байна)/i.test(text.trim())) finishReceipt(true, '');
+    else finishReceipt(false, text);
+    return;
+  }
+  if (S.mode === 'fix') { finishReceipt(false, text); return; }
+  if (S.mode && S.mode.indexOf('part') === 0) { partStep(text); return; }
+  if (S.mode === 'plate') {
+    var pc = S.plateCar;
+    if (/^(тийм|за|ok|ок|yes|тиймээ)/i.test(text.trim())) finishReceipt(false, 'Жолооч: зөв машин нь ' + pc, function () { switchCar(pc); });
+    else askConfirm();
+    return;
+  }
+  if (S.mode === 'manager') {
+    S.mode = null; enableInput(false); typing(true);
+    api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: text }], function () {
+      typing(false); bot('Менежерт дамжуулчихлаа ✅ Баярлалаа, ' + S.first + '.', 'ok'); enableInput(true);
+    });
+    return;
+  }
+  enableInput(false); typing(true);
+  var hist = S.history.slice(-12);
+  S.history.push({ role: 'user', text: text });
+  api('chat', [{ driver: S.driver, car: S.car, text: text, history: hist }], function (r) {
+    typing(false);
+    bot(r.reply, r.saved ? 'ok' : '');
+    S.history.push({ role: 'bot', text: r.reply });
+    if (r.quick && r.quick.length) {
+      quick(r.quick.map(function (q) { return { label: q, fn: function () { route(q); } }; }));
+    }
+    enableInput(true);
+  });
+}
+
+/* ---------- Сэлбэгийн хэрэгцээ ---------- */
+function partsStart() {
+  quick([]);
+  S.part = {}; S.mode = 'partName';
+  bot('🔧 Ямар сэлбэг хэрэгтэй вэ? Нэрийг нь бичээрэй (жишээ нь: тоормосны колодка). 🎤-ээр хэлж болно.');
+  enableInput(true, 'Сэлбэгийн нэр…'); el('txt').focus();
+}
+function partStep(text) {
+  var t = String(text).trim();
+  if (S.mode === 'partName') {
+    S.part.name = t; S.mode = 'partQty';
+    bot('Хэдэн ширхэг хэрэгтэй вэ?');
+    quick(['1', '2', '4', 'Мэдэхгүй'].map(function (q) { return { label: q, fn: function () { partStep(q); } }; }));
+    enableInput(true, 'Тоо…');
+    return;
+  }
+  if (S.mode === 'partQty') {
+    S.part.qty = t; S.mode = 'partUrg';
+    bot('Хэр яаралтай вэ?');
+    quick(['🔴 Яаралтай (машин зогссон)', '🟡 Энэ 7 хоногт', '🟢 Дараа болно'].map(function (q) {
+      return { label: q, fn: function () { partStep(q); } };
+    }));
+    enableInput(true, 'Эсвэл бичих…');
+    return;
+  }
+  if (S.mode === 'partUrg') {
+    S.part.urg = t.replace(/^[🔴🟡🟢]\s*/u, ''); S.mode = 'partOk';
+    bot('🔧 Сэлбэгийн хүсэлт\nСэлбэг: ' + S.part.name + '\nТоо: ' + S.part.qty + '\nЯаралтай: ' + S.part.urg + '\n👤 ' + S.first + ' · 🚛 ' + S.car + '\n\nЖагсаалтад нэмэх үү?');
+    quick([
+      { label: '✅ Тийм, нэм', main: true, fn: function () { partStep('тийм'); } },
+      { label: '✏️ Дахин бичих', fn: partsStart },
+      { label: 'Болих', fn: function () { S.mode = null; S.part = null; bot('За, болиуллаа 👍'); enableInput(true); } }
+    ]);
+    enableInput(true, 'Тийм эсвэл үгүй…');
+    return;
+  }
+  if (S.mode === 'partOk') {
+    if (!/^(тийм|за|ok|ок|yes|нэм)/i.test(t)) { S.mode = null; S.part = null; bot('За, болиуллаа 👍'); enableInput(true); return; }
+    var p = S.part; S.mode = null; S.part = null;
+    log('Сэлбэг', p.name + ' | ' + p.qty + ' | ' + p.urg);
+    flushLog();
+    api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: '🔧 Сэлбэгийн хүсэлт\nСэлбэг: ' + p.name + '\nТоо: ' + p.qty + '\nЯаралтай: ' + p.urg }], null, function () {});
+    bot('Жагсаалтад нэмлээ ✅ Менежерт мэдэгдлээ. Баярлалаа, ' + S.first + '!', 'ok');
+    quick([{ label: '🔧 Өөр сэлбэг нэмэх', fn: partsStart }]);
+    enableInput(true);
+  }
+}
+
+/* ---------- ХАБ-ын өдрийн зааварчилгаа ---------- */
+function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function habReminder() {
+  if (store('hab_date') === today() || new Date().getHours() >= 13) return;
+  bot('🦺 Өнөөдрийн ХАБ-ын зааварчилгааны хуудсанд гарын үсэг зураад зургийг нь 13:00-аас өмнө явуулаарай.');
+  quick([{ label: '🦺 ХАБ зураг явуулах', main: true, silent: true, fn: habStart }]);
+}
+function habStart() {
+  if (!(S.driver && S.car)) return;
+  quick([]);
+  S.photoMode = 'hab';
+  bot('🦺 ХАБ-ын зааварчилгааны хуудсыг гарын үсэгтэй нь бүтнээр, тод авч явуулаарай.');
+  el('file').value = ''; el('file').click();
+}
+function onHab(res) {
+  typing(false);
+  if (res.status === 'retake') {
+    bot('Зураг жаахан бүдэг байна 🙏 Хуудсыг бүтнээр, гэрэлтэй газар дахиад авчихаарай.', 'warn');
+    quick([{ label: '🦺 Дахин авах', main: true, silent: true, fn: habStart }]);
+    enableInput(true); return;
+  }
+  log('ХАБ', 'Өдрийн аюулгүй ажиллагааны зааварчилгаа (гарын үсэгтэй)', res.photo || '');
+  flushLog();
+  store('hab_date', today());
+  bot('ХАБ-ын зааварчилгааны зургийг хүлээн авлаа ✅ Аюулгүй ажиллаарай, ' + S.first + '!', 'ok');
+  enableInput(true);
+}
+
+/* 📷: зургийн төрөл сонгох. Өнөөдөр ХАБ явуулсан бол шууд камер нээнэ. */
+function photoMenu() {
+  if (!(S.driver && S.car)) return;
+  if (store('hab_date') === today()) { pickPhoto(); return; }
+  bot('Ямар зураг явуулах вэ?');
+  quick([
+    { label: '🧾 Падаан · цэнэг · түлш', main: true, silent: true, fn: pickPhoto },
+    { label: '🦺 ХАБ гарын үсэг', silent: true, fn: habStart }
+  ]);
+}
+
+function managerStart() {
+  quick([]);
+  S.mode = 'manager';
+  bot('За, менежерт юу дамжуулах вэ? Бичээд явуулаарай.');
+  enableInput(true, 'Менежерт хэлэх зүйл...'); el('txt').focus();
+}
+
+/* ---------- Зураг ---------- */
+function pickPhoto() { if (S.driver && S.car) { el('file').value = ''; el('file').click(); } }
+el('camBtn').onclick = photoMenu;
+
+el('file').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  quick([]); enableInput(false);
+  resizeImage(f, 1600, 0.85, function (dataUrl) {
+    meImage(dataUrl); log('Жолооч', '[зураг илгээв]');
+    var hab = S.photoMode === 'hab'; S.photoMode = null;
+    typing(true, hab ? 'Зургийг хадгалж байна' : 'Зургийг уншиж байна');
+    api('processReceipt', [{ driver: S.driver, car: S.car, mime: 'image/jpeg', data: dataUrl.split(',')[1] }], hab ? onHab : onReceipt);
+  });
+});
+
+function resizeImage(file, maxSide, quality, cb) {
+  var url = URL.createObjectURL(file), img = new Image();
+  img.onload = function () {
+    var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, maxSide / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url); cb(c.toDataURL('image/jpeg', quality));
+  };
+  img.onerror = function () { fail('Зургийг нээж чадсангүй'); };
+  img.src = url;
+}
+
+function onReceipt(res) {
+  typing(false);
+  S.lastPhoto = res.photo || '';
+  if (res.photo) log('Систем', 'Зураг хадгалагдсан', res.photo);
+
+  if (res.status === 'retake') {
+    bot('Уучлаарай, ' + S.first + ', зураг жаахан бүдэг байна 🙏 ' + res.message + '\nГэрэлтэй газар, бүтнээр нь ойроос дахиад авчихаарай.', 'warn');
+    quick([{ label: '📷 Дахин авах', main: true, silent: true, fn: pickPhoto }]);
+    enableInput(true); return;
+  }
+  if (res.status === 'confirm') {
+    S.token = res.token; S.mode = 'confirm';
+    var text = 'Баярлалаа! Ингэж уншлаа:\n\n' + res.lines.join('\n') + '\n\n👤 ' + S.first + ' · 🚛 ' + S.car;
+    if (res.problems.length) text += '\n\n⚠️ ' + res.problems.join('\n⚠️ ');
+    bot(text, res.problems.length ? 'warn' : '');
+    var other = plateCar(res.problems);
+    if (other) {
+      bot('Зураг дээр ' + other + ' гэж байна. Та өнөөдөр ' + other + ' машинтай юу?');
+      quick([
+        { label: '✅ Тийм, ' + other, main: true, fn: function () {
+            finishReceipt(false, 'Жолооч: зөв машин нь ' + other, function () { switchCar(other); });
+          } },
+        { label: 'Үгүй, ' + S.car + ' зөв', fn: askConfirm }
+      ]);
+      S.mode = 'plate'; S.plateCar = other;
+      enableInput(true, 'Тийм эсвэл үгүй...'); return;
+    }
+    askConfirm(); return;
+  }
+  onOther(res);
+}
+
+function plateCar(problems) {
+  for (var i = 0; i < (problems || []).length; i++) {
+    var m = /улсын № \((.+?)\) сонгосон машинаас/.exec(problems[i]);
+    if (m) { var c = findCars(m[1]); return c.length === 1 ? c[0].no : null; }
+  }
+  return null;
+}
+function switchCar(no) { S.car = no; store('car', no); updateWho(); bot('Машиныг ' + no + ' болгож солилоо 👍'); }
+
+function askConfirm() {
+  S.mode = 'confirm';
+  bot('Энэ зургийг ' + S.first + ', ' + S.car + ' дээр бүртгэх үү?');
+    quick([
+      { label: '✅ Тийм, зөв', main: true, fn: function () { finishReceipt(true, ''); } },
+      { label: '✏️ Засах', fn: function () {
+          S.mode = 'fix';
+          bot('За, юу нь буруу байна? Жишээ нь: "литр 54", "дүн 285000".');
+          enableInput(true, 'Засвар бичих...'); el('txt').focus();
+        } }
+    ]);
+    enableInput(true, 'Тийм эсвэл засвараа бичих...');
+}
+
+function onOther(res) {
+  if (res.status === 'other') {
+    bot(res.message + '\nМенежерт дамжуулах уу?', 'warn');
+    quick([
+      { label: 'Тийм, дамжуул', main: true, fn: function () {
+          api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: 'Жолооч зураг явуулсан (бот ангилж чадаагүй): ' + res.message, photo: S.lastPhoto }],
+            function () { bot('Дамжуулчихлаа ✅', 'ok'); });
+        } },
+      { label: 'Үгүй', fn: function () { bot('За ойлголоо 👍'); } }
+    ]);
+    enableInput(true); return;
+  }
+  bot(res.message, res.status === 'parts' ? 'ok' : 'warn');
+  enableInput(true);
+}
+
+function finishReceipt(confirmed, comment, after) {
+  var token = S.token; S.mode = null; quick([]);
+  enableInput(false); typing(true);
+  api('saveReceipt', [token, confirmed, comment], function (r) {
+    typing(false); S.token = null;
+    if (r.status === 'Шалгах') bot('Бүртгэчихлээ. Цөөн зүйлийг менежер нягталж үзнэ 👍 Баярлалаа, ' + S.first + '!', 'warn');
+    else bot('Бүртгэчихлээ ✅ Баярлалаа, ' + S.first + '!', 'ok');
+    if (after) after();
+    enableInput(true);
+  });
+}
+
+/* ---------- Дуу → текст ---------- */
+var V = { rec: null, mr: null, chunks: [], timer: null };
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function micUi(on, ph) {
+  el('micBtn').classList.toggle('rec', on);
+  el('txt').placeholder = on ? (ph || '🎤 Сонсож байна… дуусаад дахин дарна') : 'Чөлөөтэй бичээрэй...';
+}
+function readyToSend() { el('txt').disabled = false; el('sendBtn').disabled = false; el('txt').focus(); }
+function putText(t) { var x = el('txt'); x.value = (x.value ? x.value + ' ' : '') + t; readyToSend(); }
+
+el('micBtn').onclick = function () {
+  if (V.rec) { V.rec.stop(); return; }
+  if (V.mr) { V.mr.stop(); return; }
+  if (!store('mic_tip')) {
+    store('mic_tip', '1');
+    bot('🎤 Ярьсан зүйл тань текст болж бичих хэсэгт гарна. Шалгаад ➤ дарж явуулаарай. Жолоо барьж явахдаа бүү ашиглаарай 🙏');
+  }
+  if (SR && store('sr_off') !== '1') startSR(); else startRec();
+};
+
+function startSR() {
+  var r = new SR(), base = el('txt').value, got = false;
+  V.rec = r; r.lang = 'mn-MN'; r.interimResults = true; r.continuous = false;
+  r.onresult = function (e) {
+    var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    got = true; el('txt').value = (base ? base + ' ' : '') + t;
+  };
+  r.onerror = function (e) {
+    V.rec = null; micUi(false);
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    store('sr_off', '1'); startRec();
+  };
+  r.onend = function () { if (V.rec === r) { V.rec = null; micUi(false); if (got) readyToSend(); } };
+  try { r.start(); micUi(true); } catch (err) { V.rec = null; store('sr_off', '1'); startRec(); }
+}
+
+function pickMime() {
+  if (!window.MediaRecorder) return null;
+  var c = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/aac'];
+  for (var i = 0; i < c.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i];
+  return '';
+}
+
+function startRec() {
+  var mime = pickMime();
+  if (mime === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { noVoice(); return; }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    var mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    V.mr = mr; V.chunks = [];
+    mr.ondataavailable = function (e) { if (e.data && e.data.size) V.chunks.push(e.data); };
+    mr.onstop = function () {
+      clearTimeout(V.timer);
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      V.mr = null; micUi(false);
+      var type = mr.mimeType || mime || 'audio/webm';
+      var blob = new Blob(V.chunks, { type: type });
+      if (blob.size < 2000) { bot('Дуу бичигдсэнгүй, дахиад оролдоорой 🙏'); return; }
+      enableInput(false, 'Яриаг текст болгож байна…');
+      var fr = new FileReader();
+      fr.onload = function () {
+        api('transcribe', [{ driver: S.driver, car: S.car, mime: type, data: String(fr.result).split(',')[1] }], function (r) {
+          enableInput(true);
+          if (r.audio) log('Систем', 'Дуу бичлэг', r.audio);
+          if (r.text) putText(r.text);
+          else bot('Уучлаарай, яриаг ойлгосонгүй. Дахиад нэг тод хэлээд үзээрэй 🎤');
+        });
+      };
+      fr.readAsDataURL(blob);
+    };
+    mr.start();
+    micUi(true, '🔴 Бичиж байна… дуусаад дахин дарна');
+    V.timer = setTimeout(function () { if (V.mr) V.mr.stop(); }, 60000);
+  }).catch(function () {
+    bot('Микрофон ашиглах зөвшөөрөл алга байна. Утасныхаа гарын 🎤 товчоор (жишээ нь Gboard) ярьж бичиж болно.', 'warn');
+  });
+}
+
+function noVoice() {
+  bot('Энэ хөтөч дуу бичихийг дэмжихгүй байна. Утасныхаа гарын 🎤 товчоор (жишээ нь Gboard) ярьж бичиж болно.', 'warn');
+}
+
+/* ---------- Текст илгээх ---------- */
+function sendText() {
+  var t = el('txt'), v = t.value.trim();
+  if (!v || t.disabled) return;
+  t.value = ''; userSays(v);
+}
+el('sendBtn').onclick = sendText;
+el('txt').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendText(); });
+window.addEventListener('pagehide', flushLog);
+
+/* ---------- Эхлэх ---------- */
+var boot = document.getElementById('boot'); if (boot) boot.remove();
+if (window.INIT && window.INIT.drivers) start(window.INIT);
+else { typing(true); api('getInitData', [], function (d) { typing(false); start(d); }); }
+})();
+</script>
+</body>
+</html>
