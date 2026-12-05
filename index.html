@@ -476,7 +476,7 @@ el('file').addEventListener('change', function () {
     var pm = S.photoMode; S.photoMode = null;
     var hab = pm === 'hab', part = pm === 'part' && S.mode === 'partPhoto';
     typing(true, (hab || part) ? 'Зургийг хадгалж байна' : 'Зургийг уншиж байна');
-    api('processReceipt', [{ driver: S.driver, car: S.car, mime: 'image/jpeg', data: dataUrl.split(',')[1] }], hab ? onHab : part ? onPartPhoto : onReceipt);
+    api('processReceipt', [{ driver: S.driver, car: S.car, mime: 'image/jpeg', data: dataUrl.split(',')[1], mode: hab ? 'hab' : part ? 'part' : '' }], hab ? onHab : part ? onPartPhoto : onReceipt);
   });
 });
 
@@ -502,6 +502,7 @@ function onReceipt(res) {
     quick([{ label: '📷 Дахин авах', main: true, silent: true, fn: pickPhoto }]);
     enableInput(true); return;
   }
+  if (res.status === 'hab') { bot('ХАБ-ын зааварчилгааны хуудас гэж танилаа 🦺'); onHab(res); return; }
   if (res.status === 'confirm' && isDashPhoto(res)) { onDash(res); return; }
   if (res.status === 'confirm') {
     S.token = res.token; S.mode = 'confirm';
@@ -591,7 +592,7 @@ function onOther(res) {
     if (habLike || store('hab_date') !== today()) {
       bot((habLike ? 'Энэ ХАБ-ын зааварчилгааны хуудас бололтой 🦺' : res.message) + '\nХАБ-ын гарын үсэг гэж бүртгэх үү?');
       quick([
-        { label: '🦺 Тийм, ХАБ', main: true, fn: function () { onHab({ status: 'ok', photo: S.lastPhoto }); } },
+        { label: '🦺 Тийм, ХАБ', main: true, fn: function () { api('movePhoto', [S.lastPhoto, 'ХАБ'], null, function () {}); onHab({ status: 'ok', photo: S.lastPhoto }); } },
         { label: 'Үгүй, менежерт дамжуул', fn: function () {
             api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: 'Жолооч зураг явуулсан (бот ангилж чадаагүй): ' + res.message, photo: S.lastPhoto }],
               function () { bot('Дамжуулчихлаа ✅', 'ok'); });
