@@ -322,6 +322,7 @@ function route(text) {
   }
   if (S.mode === 'fix') { finishReceipt(false, text); return; }
   if (S.mode && S.mode.indexOf('part') === 0) { partStep(text); return; }
+  if (S.mode && S.mode.indexOf('dash') === 0) { dashStep(text); return; }
   if (S.mode === 'plate') {
     var pc = S.plateCar;
     if (/^(тийм|за|ok|ок|yes|тиймээ)/i.test(text.trim())) finishReceipt(false, 'Жолооч: зөв машин нь ' + pc, function () { switchCar(pc); });
@@ -501,6 +502,7 @@ function onReceipt(res) {
     quick([{ label: '📷 Дахин авах', main: true, silent: true, fn: pickPhoto }]);
     enableInput(true); return;
   }
+  if (res.status === 'confirm' && isDashPhoto(res)) { onDash(res); return; }
   if (res.status === 'confirm') {
     S.token = res.token; S.mode = 'confirm';
     var text = 'Баярлалаа! Ингэж уншлаа:\n\n' + res.lines.join('\n') + '\n\n👤 ' + S.first + ' · 🚛 ' + S.car;
@@ -521,6 +523,43 @@ function onReceipt(res) {
     askConfirm(); return;
   }
   onOther(res);
+}
+
+/* ---------- Самбарын зураг (км, цэнэг %) ---------- */
+function isDashPhoto(res) {
+  if (res.kind !== 'charge') return false;
+  var p = (res.problems || []).join('\n');
+  return p.indexOf('kWh уншигдаагүй') >= 0 && p.indexOf('Дүн уншигдаагүй') >= 0;
+}
+function onDash(res) {
+  var m = /Цэнэгийн түвшин:\s*(\d+(?:[.,]\d+)?)\s*%/.exec((res.lines || []).join('\n'));
+  S.dash = { soc: m ? m[1] : '', km: '', photo: S.lastPhoto };
+  bot('Энэ машины самбарын зураг байна 👍' + (S.dash.soc ? ' Цэнэг (SOC): ' + S.dash.soc + '% гэж уншлаа.' : '') +
+    '\nСамбар дээрх км заалтыг (ODO) бичээрэй.');
+  S.mode = 'dashKm';
+  quick([{ label: 'Мэдэхгүй', fn: function () { dashStep('мэдэхгүй'); } }]);
+  enableInput(true, 'Км заалт, жишээ нь 5843…'); el('txt').focus();
+}
+function dashStep(text) {
+  var t = String(text).trim(), num = (t.replace(/\s/g, '').match(/\d+(?:[.,]\d+)?/) || [''])[0].replace(',', '.');
+  if (S.mode === 'dashKm') {
+    S.dash.km = num;
+    if (!S.dash.soc) {
+      S.mode = 'dashSoc';
+      bot('Цэнэг (SOC) хэдэн хувьтай байна вэ?');
+      quick([{ label: 'Мэдэхгүй', fn: function () { dashStep('мэдэхгүй'); } }]);
+      enableInput(true, 'Хувь, жишээ нь 55…'); return;
+    }
+  } else if (S.mode === 'dashSoc') {
+    S.dash.soc = num;
+  }
+  var d = S.dash; S.mode = null; S.dash = null;
+  log('Самбар', 'SOC ' + (d.soc || '?') + '% | ODO ' + (d.km || '?') + ' км', d.photo || '');
+  flushLog();
+  bot('Бүртгэлээ ✅ Км: ' + (d.km || '?') + ', цэнэг: ' + (d.soc || '?') + '%.', 'ok');
+  bot('Энэ машины самбарын зураг байна. Цэнэглэгчийн дэлгэц эсвэл төлбөрийн баримтын зургийг явуулаарай 🙏');
+  quick([{ label: '📷 Баримтын зураг авах', main: true, silent: true, fn: pickPhoto }]);
+  enableInput(true);
 }
 
 function plateCar(problems) {
