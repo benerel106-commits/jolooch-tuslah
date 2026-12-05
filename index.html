@@ -587,6 +587,18 @@ function askConfirm() {
 
 function onOther(res) {
   if (res.status === 'other') {
+    var habLike = /аюулгүй|ХАБ|зааварчилгаа|гарын үсэг|хөдөлмөр/i.test(res.message || '');
+    if (habLike || store('hab_date') !== today()) {
+      bot((habLike ? 'Энэ ХАБ-ын зааварчилгааны хуудас бололтой 🦺' : res.message) + '\nХАБ-ын гарын үсэг гэж бүртгэх үү?');
+      quick([
+        { label: '🦺 Тийм, ХАБ', main: true, fn: function () { onHab({ status: 'ok', photo: S.lastPhoto }); } },
+        { label: 'Үгүй, менежерт дамжуул', fn: function () {
+            api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: 'Жолооч зураг явуулсан (бот ангилж чадаагүй): ' + res.message, photo: S.lastPhoto }],
+              function () { bot('Дамжуулчихлаа ✅', 'ok'); });
+          } }
+      ]);
+      enableInput(true); return;
+    }
     bot(res.message + '\nМенежерт дамжуулах уу?', 'warn');
     quick([
       { label: 'Тийм, дамжуул', main: true, fn: function () {
