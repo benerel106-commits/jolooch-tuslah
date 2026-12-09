@@ -328,6 +328,7 @@ function ready(silent) {
   S.readyOnce = true;
   showBase(true); enableInput(true);
   if (first && !silent) habReminder();
+  if (first) pushOffer();
   log('Систем', 'Нэвтэрлээ: ' + S.driver + ' · ' + S.car);
 }
 
@@ -448,6 +449,40 @@ function onPartPhoto(res) {
   if (res && res.photo) { S.part.photo = res.photo; bot('Зургийг хадгаллаа 👍'); }
   else bot('Зургийг хадгалж чадсангүй, зураггүйгээр үргэлжлүүлье.', 'warn');
   partConfirm();
+}
+
+/* ---------- Утасны мэдэгдэл (Web Push) ---------- */
+var VAPID_PUBLIC = 'BDwy_tMgUe95-cCYh1vrvBkOhNHHnxbxm6pOHHODbQeKxgRhUCMaJStrYWMLVPv_tFynS4UmQeax5UL_B4jxdh0';
+function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function b64uToBytes(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a;
+}
+function pushSave(sub) {
+  api('savePush', [{ driver: S.driver, car: S.car, sub: JSON.parse(JSON.stringify(sub)) }], null, function () {});
+}
+function pushOffer() {
+  if (!pushSupported() || Notification.permission === 'denied') return;
+  navigator.serviceWorker.ready.then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (sub) {
+      if (sub && Notification.permission === 'granted') { pushSave(sub); return; }
+      if (store('push_asked') === today()) return;
+      store('push_asked', today());
+      bot('🔔 ХАБ, падааны сануулгыг утсандаа мэдэгдлээр авах уу? (Апп хаалттай байсан ч ирнэ)');
+      quick([
+        { label: '🔔 Тийм, авъя', main: true, fn: pushSubscribe },
+        { label: 'Дараа', fn: function () { bot('За 👍 Дараа нь асууя.'); } }
+      ]);
+    });
+  }).catch(function () {});
+}
+function pushSubscribe() {
+  Notification.requestPermission().then(function (perm) {
+    if (perm !== 'granted') { bot('Мэдэгдлийг зөвшөөрөөгүй байна. Утасны тохиргооноос дараа нь асааж болно.', 'warn'); return; }
+    return navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(VAPID_PUBLIC) });
+    }).then(function (sub) { pushSave(sub); bot('Болсон ✅ Сануулга утсанд тань мэдэгдлээр ирнэ.', 'ok'); });
+  }).catch(function () { bot('Энэ утсан дээр мэдэгдэл тохируулж чадсангүй. iPhone бол эхлээд нүүр дэлгэцэнд нэмээд тэндээс нээгээрэй.', 'warn'); });
 }
 
 /* ---------- ХАБ-ын өдрийн зааварчилгаа ---------- */
