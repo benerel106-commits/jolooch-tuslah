@@ -504,6 +504,12 @@ function onReceipt(res) {
   }
   if (res.status === 'hab') { bot('ХАБ-ын зааварчилгааны хуудас гэж танилаа 🦺'); onHab(res); return; }
   if (res.status === 'confirm' && isDashPhoto(res)) { onDash(res); return; }
+  if (res.status === 'confirm' && isDuplicate(res)) {
+    quick([]);
+    bot('Энэ баримт өмнө нь бүртгэгдсэн байна ✅ Дахин бүртгэхгүй, санаа зоволтгүй, ' + S.first + '!', 'ok');
+    log('Систем', 'Давхар баримт хадгалаагүй: ' + (res.problems || []).filter(function (x) { return x.indexOf('Давхар') === 0; }).join('; '), S.lastPhoto);
+    enableInput(true); return;
+  }
   if (res.status === 'confirm' && missingKey(res)) { onMissingKey(res); return; }
   if (res.status === 'confirm') {
     S.token = res.token; S.mode = 'confirm';
@@ -564,6 +570,9 @@ function dashStep(text) {
   enableInput(true);
 }
 
+function isDuplicate(res) {
+  return (res.problems || []).some(function (x) { return String(x).indexOf('Давхар') === 0; });
+}
 /* Гол тоо уншигдаагүй бол хадгалахгүй, дахин авахуулна */
 var KEY_MISSING = { fuel: ['Литр уншигдаагүй', 'Нийт дүн уншигдаагүй'], padaan: ['Цэвэр жин уншигдаагүй'], bank: ['Дүн уншигдаагүй'] };
 function missingKey(res) {
