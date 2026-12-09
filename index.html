@@ -121,7 +121,24 @@ function bubble(cls, text) {
   var d = document.createElement('div'); d.className = 'b ' + cls; d.textContent = text;
   el('msgs').appendChild(d); scrollDown(); return d;
 }
-function bot(text, cls) { bubble('bot' + (cls ? ' ' + cls : ''), text); log('Бот', text); }
+/* ---------- Сануулгыг хойшлуулах: ярианы дунд биш, жолооч 45 сек чөлөөтэй үед нэг нэгээр нь ---------- */
+var IDLE_MS = 45000;
+S.lastAct = Date.now(); S.later = [];
+function busy() { return !!(S.mode || S.photoMode || el('typingBubble') || !(S.driver && S.car)); }
+function later(key, fn) {
+  if (S.later.some(function (x) { return x.key === key; })) return;
+  S.later.push({ key: key, fn: fn });
+}
+setInterval(function () {
+  if (!S.later.length || busy() || document.hidden) return;
+  if (Date.now() - S.lastAct < IDLE_MS) return;
+  var item = S.later.shift();
+  try { item.fn(); } catch (e) {}
+  S.lastAct = Date.now();
+}, 5000);
+['click', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { S.lastAct = Date.now(); }, true); });
+
+function bot(text, cls) { S.lastAct = Date.now(); bubble('bot' + (cls ? ' ' + cls : ''), text); log('Бот', text); }
 function me(text) { bubble('me', text); log('Жолооч', text); }
 function meImage(src) {
   var d = document.createElement('div'); d.className = 'b me';
@@ -467,7 +484,8 @@ function b64uToBytes(s) {
 function pushSave(sub) {
   api('savePush', [{ driver: S.driver, car: S.car, sub: JSON.parse(JSON.stringify(sub)) }], null, function () {});
 }
-function pushOffer() {
+function pushOffer() { later('push', pushOfferNow); }
+function pushOfferNow() {
   if (!pushSupported() || Notification.permission === 'denied') return;
   navigator.serviceWorker.ready.then(function (reg) {
     return reg.pushManager.getSubscription().then(function (sub) {
@@ -493,7 +511,8 @@ function pushSubscribe() {
 
 /* ---------- ХАБ-ын өдрийн зааварчилгаа ---------- */
 function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-function habReminder() {
+function habReminder() { later('hab', habReminderNow); }
+function habReminderNow() {
   if (store('hab_date') === today() || new Date().getHours() >= 13) return;
   bot('🦺 Өнөөдрийн ХАБ-ын зааварчилгааны хуудсанд гарын үсэг зураад зургийг нь 13:00-аас өмнө явуулаарай.');
   quick([{ label: '🦺 ХАБ зураг явуулах', main: true, silent: true, fn: habStart }]);
