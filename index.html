@@ -504,6 +504,7 @@ function onReceipt(res) {
   }
   if (res.status === 'hab') { bot('ХАБ-ын зааварчилгааны хуудас гэж танилаа 🦺'); onHab(res); return; }
   if (res.status === 'confirm' && isDashPhoto(res)) { onDash(res); return; }
+  if (res.status === 'confirm' && missingKey(res)) { onMissingKey(res); return; }
   if (res.status === 'confirm') {
     S.token = res.token; S.mode = 'confirm';
     var text = 'Баярлалаа! Ингэж уншлаа:\n\n' + res.lines.join('\n') + '\n\n👤 ' + S.first + ' · 🚛 ' + S.car;
@@ -560,6 +561,27 @@ function dashStep(text) {
   bot('Бүртгэлээ ✅ Км: ' + (d.km || '?') + ', цэнэг: ' + (d.soc || '?') + '%.', 'ok');
   bot('Энэ машины самбарын зураг байна. Цэнэглэгчийн дэлгэц эсвэл төлбөрийн баримтын зургийг явуулаарай 🙏');
   quick([{ label: '📷 Баримтын зураг авах', main: true, silent: true, fn: pickPhoto }]);
+  enableInput(true);
+}
+
+/* Гол тоо уншигдаагүй бол хадгалахгүй, дахин авахуулна */
+var KEY_MISSING = { fuel: ['Литр уншигдаагүй', 'Нийт дүн уншигдаагүй'], padaan: ['Цэвэр жин уншигдаагүй'], bank: ['Дүн уншигдаагүй'] };
+function missingKey(res) {
+  var need = KEY_MISSING[res.kind]; if (!need) return false;
+  var p = (res.problems || []).join('\n');
+  for (var i = 0; i < need.length; i++) if (p.indexOf(need[i]) < 0) return false;
+  return true;
+}
+function onMissingKey(res) {
+  var what = KEY_MISSING[res.kind].map(function (x) { return x.replace(' уншигдаагүй', ''); }).join(', ');
+  bot('Уучлаарай, ' + S.first + ', зураг дээрх гол тоо (' + what + ') уншигдсангүй 🙏 Баримтаа бүтнээр, гэрэлтэй газар ойроос дахиад авчихаарай.', 'warn');
+  quick([
+    { label: '📷 Дахин авах', main: true, silent: true, fn: pickPhoto },
+    { label: 'Менежерт дамжуул', fn: function () {
+        api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: 'Баримтын гол тоо уншигдаагүй (' + what + '), жолооч менежерт дамжуулав', photo: S.lastPhoto }],
+          function () { bot('Дамжуулчихлаа ✅', 'ok'); });
+      } }
+  ]);
   enableInput(true);
 }
 
