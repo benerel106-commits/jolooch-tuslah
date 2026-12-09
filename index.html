@@ -513,8 +513,8 @@ function pushSubscribe() {
 function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function habReminder() { later('hab', habReminderNow); }
 function habReminderNow() {
-  if (store('hab_date') === today() || new Date().getHours() >= 13) return;
-  bot('🦺 ХАБ гарын үсгийн зураг · 13:00 хүртэл');
+  if (store('hab_date') === today()) return;
+  bot('🦺 Хөдөлгөөнд гарахаас өмнө ХАБ-д гарын үсэг зураад зургийг нь явуулна уу.');
   quick([{ label: '🦺 ХАБ зураг явуулах', main: true, silent: true, fn: habStart }]);
 }
 function habStart() {
