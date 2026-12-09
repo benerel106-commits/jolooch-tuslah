@@ -4,6 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Жолоочийн туслах</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1f4f5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Туслах">
+<script>
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+var deferredInstall = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    var ua = navigator.userAgent || '';
+    var done = false; try { done = localStorage.getItem('install_hint') === '1'; } catch (e) {}
+    if (standalone || done || !/Mobi|Android|iPhone|iPad/i.test(ua)) return;
+    var ios = /iPhone|iPad/i.test(ua), wechat = /MicroMessenger/i.test(ua);
+    var msg = wechat ? 'Апп шиг ашиглах: баруун дээд ⋯ → <b>Open in Browser</b> (Safari/Chrome) дараад, тэндээс нүүр дэлгэцэнд нэмнэ.'
+      : ios ? 'Апп шиг ашиглах: доод талын <b>Share ⬆️</b> → <b>Add to Home Screen</b>.'
+      : 'Апп шиг ашиглах: <b>⋮</b> цэс → <b>Add to Home screen / Install app</b>.';
+    var b = document.createElement('div');
+    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#1f4f5f;color:#fff;padding:10px 12px;border-radius:12px;font:14px/1.4 Arial;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+    b.innerHTML = '📲 ' + msg + (deferredInstall ? ' <button id="instBtn" style="margin-left:6px;background:#f5a623;border:0;border-radius:8px;padding:4px 10px;font-weight:bold">Суулгах</button>' : '') +
+      ' <span id="instX" style="float:right;cursor:pointer;padding:0 4px">✕</span>';
+    document.body.appendChild(b);
+    function close() { b.remove(); try { localStorage.setItem('install_hint', '1'); } catch (e) {} }
+    document.getElementById('instX').onclick = close;
+    var ib = document.getElementById('instBtn');
+    if (ib) ib.onclick = function () { deferredInstall.prompt(); deferredInstall.userChoice.then(close); };
+  }, 2500);
+});
+</script>
 </head>
 <body>
 <script>
