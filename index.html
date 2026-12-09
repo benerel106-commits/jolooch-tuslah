@@ -492,7 +492,7 @@ function pushOfferNow() {
       if (sub && Notification.permission === 'granted') { pushSave(sub); return; }
       if (store('push_asked') === today()) return;
       store('push_asked', today());
-      bot('🔔 ХАБ, падааны сануулгыг утсандаа мэдэгдлээр авах уу? (Апп хаалттай байсан ч ирнэ)');
+      bot('🔔 Сануулгыг утсандаа авах уу?');
       quick([
         { label: '🔔 Тийм, авъя', main: true, fn: pushSubscribe },
         { label: 'Дараа', fn: function () { bot('За 👍 Дараа нь асууя.'); } }
@@ -514,19 +514,19 @@ function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMont
 function habReminder() { later('hab', habReminderNow); }
 function habReminderNow() {
   if (store('hab_date') === today() || new Date().getHours() >= 13) return;
-  bot('🦺 Өнөөдрийн ХАБ-ын зааварчилгааны хуудсанд гарын үсэг зураад зургийг нь 13:00-аас өмнө явуулаарай.');
+  bot('🦺 ХАБ гарын үсгийн зураг · 13:00 хүртэл');
   quick([{ label: '🦺 ХАБ зураг явуулах', main: true, silent: true, fn: habStart }]);
 }
 function habStart() {
   if (!(S.driver && S.car)) return;
   quick([]);
   S.photoMode = 'hab';
-  bot('🦺 ХАБ-ын зааварчилгааны хуудсыг гарын үсэгтэй нь бүтнээр, тод авч явуулаарай.');
+  bot('🦺 ХАБ хуудсыг бүтнээр, тод авна уу.');
   el('file').value = ''; el('file').click();
 }
 function onHab(res) {
   typing(false);
-  if (res.status === 'wrong') { onWrongPhoto(res, 'ХАБ-ын зааварчилгааны хуудас', habStart); return; }
+  if (res.status === 'wrong') { onWrongPhoto(res, 'ХАБ-ын хуудас', habStart); return; }
   if (res.status === 'retake') {
     bot('Зураг жаахан бүдэг байна 🙏 Хуудсыг бүтнээр, гэрэлтэй газар дахиад авчихаарай.', 'warn');
     quick([{ label: '🦺 Дахин авах', main: true, silent: true, fn: habStart }]);
@@ -562,8 +562,7 @@ function managerStart() {
 function onWrongPhoto(res, wanted, retake, extra) {
   S.lastPhoto = res.photo || '';
   log('Систем', 'Буруу зураг: ' + wanted + ' хүлээж байсан, ' + (res.seen || 'өөр зураг') + ' ирсэн', res.photo || '');
-  bot('Энэ зураг ' + wanted + ' биш байна 🙏 ' + (res.seen ? res.seen.charAt(0).toUpperCase() + res.seen.slice(1) + ' шиг харагдаж байна.' : '') +
-    '\nЗөв зургаа дахиад явуулаарай, ' + S.first + '.', 'warn');
+  bot('⚠️ Энэ ' + wanted + ' биш' + (res.seen ? ' (' + res.seen + ')' : '') + '. Дахин авна уу.', 'warn');
   var btns = [{ label: '📷 Дахин авах', main: true, silent: true, fn: retake }];
   if (['fuel', 'charge', 'padaan', 'bank', 'parts'].indexOf(res.kind) >= 0 && S.lastData) {
     btns.push({ label: '📄 ' + res.seen + ' гэж бүртгэх', fn: function () {
