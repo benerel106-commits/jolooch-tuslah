@@ -446,6 +446,12 @@ function partConfirm() {
 function onPartPhoto(res) {
   typing(false);
   if (!S.part) { enableInput(true); return; }
+  if (res && res.status === 'wrong') {
+    S.mode = 'partPhoto';
+    onWrongPhoto(res, 'сэлбэгийн зураг', function () { S.photoMode = 'part'; el('file').value = ''; el('file').click(); },
+      { label: '⏭ Зураггүй үргэлжлүүлэх', fn: partConfirm });
+    return;
+  }
   if (res && res.photo) { S.part.photo = res.photo; bot('Зургийг хадгаллаа 👍'); }
   else bot('Зургийг хадгалж чадсангүй, зураггүйгээр үргэлжлүүлье.', 'warn');
   partConfirm();
@@ -501,6 +507,7 @@ function habStart() {
 }
 function onHab(res) {
   typing(false);
+  if (res.status === 'wrong') { onWrongPhoto(res, 'ХАБ-ын зааварчилгааны хуудас', habStart); return; }
   if (res.status === 'retake') {
     bot('Зураг жаахан бүдэг байна 🙏 Хуудсыг бүтнээр, гэрэлтэй газар дахиад авчихаарай.', 'warn');
     quick([{ label: '🦺 Дахин авах', main: true, silent: true, fn: habStart }]);
@@ -532,6 +539,24 @@ function managerStart() {
 }
 
 /* ---------- Зураг ---------- */
+/* Товч дарсан ч өөр зураг ирвэл: эелдгээр хэлээд дахин авах боломж өгнө */
+function onWrongPhoto(res, wanted, retake, extra) {
+  S.lastPhoto = res.photo || '';
+  log('Систем', 'Буруу зураг: ' + wanted + ' хүлээж байсан, ' + (res.seen || 'өөр зураг') + ' ирсэн', res.photo || '');
+  bot('Энэ зураг ' + wanted + ' биш байна 🙏 ' + (res.seen ? res.seen.charAt(0).toUpperCase() + res.seen.slice(1) + ' шиг харагдаж байна.' : '') +
+    '\nЗөв зургаа дахиад явуулаарай, ' + S.first + '.', 'warn');
+  var btns = [{ label: '📷 Дахин авах', main: true, silent: true, fn: retake }];
+  if (['fuel', 'charge', 'padaan', 'bank', 'parts'].indexOf(res.kind) >= 0 && S.lastData) {
+    btns.push({ label: '📄 ' + res.seen + ' гэж бүртгэх', fn: function () {
+      quick([]); typing(true, 'Зургийг уншиж байна');
+      api('processReceipt', [{ driver: S.driver, car: S.car, mime: 'image/jpeg', data: S.lastData, mode: '' }], onReceipt);
+    } });
+  }
+  if (extra) btns.push(extra);
+  quick(btns);
+  enableInput(true);
+}
+
 function pickPhoto() { if (S.driver && S.car) { el('file').value = ''; el('file').click(); } }
 el('camBtn').onclick = photoMenu;
 
@@ -542,6 +567,7 @@ el('file').addEventListener('change', function () {
   resizeImage(f, 1600, 0.85, function (dataUrl) {
     meImage(dataUrl); log('Жолооч', '[зураг илгээв]');
     var pm = S.photoMode; S.photoMode = null;
+    S.lastData = dataUrl.split(',')[1];
     var hab = pm === 'hab', part = pm === 'part' && S.mode === 'partPhoto';
     typing(true, (hab || part) ? 'Зургийг хадгалж байна' : 'Зургийг уншиж байна');
     api('processReceipt', [{ driver: S.driver, car: S.car, mime: 'image/jpeg', data: dataUrl.split(',')[1], mode: hab ? 'hab' : part ? 'part' : '' }], hab ? onHab : part ? onPartPhoto : onReceipt);
