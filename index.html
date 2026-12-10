@@ -22,7 +22,8 @@ window.addEventListener('load', function () {
     var done = false; try { done = localStorage.getItem('install_hint') === '1'; } catch (e) {}
     if (standalone || done || !/Mobi|Android|iPhone|iPad/i.test(ua)) return;
     var ios = /iPhone|iPad/i.test(ua), wechat = /MicroMessenger/i.test(ua);
-    var msg = wechat ? 'Апп шиг ашиглах: баруун дээд ⋯ → <b>Open in Browser</b> (Safari/Chrome) дараад, тэндээс нүүр дэлгэцэнд нэмнэ.'
+    var msg = wechat ? (ios ? 'Апп болгох: баруун дээд <b>⋯</b> → <b>Open in Safari</b> → <b>Share ⬆️</b> → <b>Add to Home Screen</b>.'
+        : 'Апп болгох: баруун дээд <b>⋯</b> → дээд эгнээг <b>зүүн тийш гүйлгээд</b> → <b>Open in Browser</b> → тэнд <b>⋮</b> → <b>Add to Home screen</b>.')
       : ios ? 'Апп шиг ашиглах: доод талын <b>Share ⬆️</b> → <b>Add to Home Screen</b>.'
       : 'Апп шиг ашиглах: <b>⋮</b> цэс → <b>Add to Home screen / Install app</b>.';
     var b = document.createElement('div');
