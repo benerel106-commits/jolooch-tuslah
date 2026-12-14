@@ -710,7 +710,7 @@ function onMissingKey(res) {
 function plateCar(problems) {
   for (var i = 0; i < (problems || []).length; i++) {
     var m = /улсын № \((.+?)\) сонгосон машинаас/.exec(problems[i]);
-    if (m) { var c = findCars(m[1]); return c.length === 1 ? c[0].no : null; }
+    if (m) { var y = /YX\s*\d{3}/i.exec(m[1]); if (y) return y[0].replace(/\s/g, '').toUpperCase(); var c = findCars(m[1]); return c.length === 1 ? c[0].no : null; }
   }
   return null;
 }
