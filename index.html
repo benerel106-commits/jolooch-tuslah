@@ -282,7 +282,21 @@ function showAllCars() {
   enableInput(true, 'Машины дугаар…');
 }
 function chooseCar(no) {
-  if (S.driver) { setCar(no); return; }
+  if (S.driver) {
+    // Машины эзэн өөр хүн бол хэн болохыг заавал асууна (нэр андуурахаас сэргийлнэ)
+    var own = S.drivers.filter(function (d) { return d.car === no; })[0];
+    if (own && own.name !== S.driver) {
+      bot(no + ' машин: ' + own.name + '. Та ' + firstName(own.name) + ' мөн үү?');
+      quick([
+        { label: '✅ Тийм, би ' + firstName(own.name), main: true, fn: function () {
+            setDriver(own.name); bot('Сайн уу, ' + S.first + '! 👋'); setCar(no);
+          } },
+        { label: 'Үгүй, би ' + firstName(S.driver) + ' (' + no + '-оор явна)', fn: function () { setCar(no); } }
+      ]);
+      return;
+    }
+    setCar(no); return;
+  }
   S.pendingCar = no; S.mode = null;
   var owner = S.drivers.filter(function (d) { return d.car === no; })[0];
   if (!owner) { askNameForCar(); return; }
