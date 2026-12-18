@@ -193,7 +193,8 @@ function showBase(on) {
   if (!on || b.childNodes.length) return;
   [
     ['📷 Зураг', photoMenu],
-    ['🔧 Сэлбэг хэрэгтэй', partsStart],
+    ['🔧 Сэлбэг', partsStart],
+    ['🛠 Зассан', fixStart],
     ['💬 Менежерт', managerStart]
   ].forEach(function (a) {
     var x = document.createElement('button'); x.textContent = a[0]; x.onclick = a[1]; b.appendChild(x);
@@ -429,33 +430,67 @@ function route(text) {
   });
 }
 
-/* ---------- Сэлбэгийн хэрэгцээ ---------- */
+/* ---------- Сэлбэгийн хэрэгцээ ба засварын бүртгэл ---------- */
+var PARTS = ['Кабин халаагчийн свеч', 'Эмээл тослох товуд', 'Хийн холбогч', 'Чиргүүлийн гэрэл', 'Тахны болт',
+  'Түгжээ', 'Тоормосны колодка', 'Дугуй, олгой', 'Шүүр (фильтр)', 'Шил арчигч'];
+function partPick_(ask) {
+  bot(ask);
+  quick(PARTS.map(function (q) { return { label: q, fn: function () { partStep(q); } }; })
+    .concat([{ label: '✏️ Бусад', fn: function () { S.mode = 'partOther'; bot('✏️ Ямар сэлбэг, юунд хэрэгтэйг тайлбарлаж бичээрэй (🎤-ээр хэлж болно).'); enableInput(true, 'Тайлбар…'); el('txt').focus(); } }]));
+  enableInput(true, 'Эсвэл нэрийг бичих…');
+}
 function partsStart() {
   quick([]);
-  S.part = {}; S.mode = 'partName';
-  bot('🔧 Ямар сэлбэг хэрэгтэй вэ? Доороос сонгох эсвэл нэрийг нь бичээрэй (🎤-ээр хэлж болно). Олон зүйл бол нэг нэгээр нь нэмнэ.');
-  quick(['Кабин халаагчийн свеч', 'Эмээл тослох товуд', 'Хийн холбогч', 'Чиргүүлийн гэрэл', 'Тахны болт'].map(function (q) {
-    return { label: q, fn: function () { partStep(q); } };
-  }));
-  enableInput(true, 'Сэлбэгийн нэр…'); el('txt').focus();
+  S.part = { kind: 'need' }; S.mode = 'partName';
+  partPick_('🔧 Ямар сэлбэг хэрэгтэй вэ? Доороос сонгоно уу. Жагсаалтад байхгүй бол ✏️ Бусад. Олон зүйл бол нэг нэгээр нь нэмнэ.');
+}
+function fixStart() {
+  quick([]);
+  S.part = { kind: 'fix' }; S.mode = 'partName';
+  partPick_('🛠 Юуг зассан эсвэл сольсон бэ? Доороос сонгоно уу. Байхгүй бол ✏️ Бусад.');
 }
 function partClean_(t) {
   t = String(t).trim().replace(/^(YX\s*)?\d{3}[\s,.-]*(дээр|-д|д)?\s+/i, '');
   t = t.replace(/[\s,.]*(авъяа?|авьяа?|ави|авмаар байнаа?|авах хэрэгтэй|хэрэгтэй байнаа?|хэрэгтэй)[\s.!]*$/i, '');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+function partAskPhoto_() {
+  S.mode = 'partPhoto';
+  var fix = S.part.kind === 'fix';
+  bot(fix ? '📷 Зассан, сольсон хэсгийн зургийг явуулж баримтжуулна уу.'
+          : '📷 Сэлбэгийн зургийг явуулж баримтжуулна уу (эд анги, шошго, дугаар нь харагдахаар).');
+  quick([
+    { label: '📷 Зураг авах', main: true, silent: true, fn: function () { S.photoMode = 'part'; el('file').value = ''; el('file').click(); } },
+    { label: '⏭ Зураггүй', fn: function () { partStep('зураггүй'); } }
+  ]);
+  enableInput(true, 'Эсвэл "зураггүй" гэж бичих…');
+}
+function partAskNote_() {
+  S.mode = 'partNote';
+  bot(S.part.kind === 'fix' ? '📝 Тэмдэглэл байвал бичээрэй (юу болсон, хэрхэн зассан гэх мэт).'
+                            : '📝 Тэмдэглэл байвал бичээрэй (юунд хэрэгтэй, ямар загвар гэх мэт).');
+  quick([{ label: 'Тэмдэглэлгүй', fn: function () { partStep(''); } }]);
+  enableInput(true, 'Тэмдэглэл…'); el('txt').focus();
+}
 function partStep(text) {
   var t = String(text).trim();
-  if (S.mode === 'partName') {
+  var fix = S.part && S.part.kind === 'fix';
+  if (S.mode === 'partOther') {
     if (!t) return;
-    S.part.name = partClean_(t) || t; S.mode = 'partQty';
-    bot('Хэдэн ширхэг хэрэгтэй вэ?');
+    S.part.name = 'Бусад: ' + t; S.mode = 'partName'; t = '';
+  }
+  if (S.mode === 'partName') {
+    if (!S.part.name) { if (!t) return; S.part.name = partClean_(t) || t; }
+    S.mode = 'partQty';
+    bot(fix ? 'Хэдэн ширхэгийг сольсон бэ?' : 'Хэдэн ширхэг хэрэгтэй вэ?');
     quick(['1', '2', '4', '6', 'Мэдэхгүй'].map(function (q) { return { label: q, fn: function () { partStep(q); } }; }));
     enableInput(true, 'Тоо…');
     return;
   }
   if (S.mode === 'partQty') {
-    S.part.qty = t; S.mode = 'partUrg';
+    S.part.qty = t;
+    if (fix) { partAskPhoto_(); return; }
+    S.mode = 'partUrg';
     bot('Хэр яаралтай вэ?');
     quick(['🔴 Яаралтай (машин зогссон)', '🟡 Энэ 7 хоногт', '🟢 Дараа болно'].map(function (q) {
       return { label: q, fn: function () { partStep(q); } };
@@ -463,30 +498,34 @@ function partStep(text) {
     enableInput(true, 'Эсвэл бичих…');
     return;
   }
-  if (S.mode === 'partUrg') {
-    S.part.urg = t.replace(/^[🔴🟡🟢]\s*/u, ''); S.mode = 'partPhoto';
-    bot('📷 Сэлбэгийн зураг байвал явуулаарай (эд анги, шошго, дугаар нь харагдахаар). Байхгүй бол "Зураггүй" дараарай.');
-    quick([
-      { label: '📷 Зураг авах', main: true, silent: true, fn: function () { S.photoMode = 'part'; el('file').value = ''; el('file').click(); } },
-      { label: '⏭ Зураггүй', fn: function () { partStep('зураггүй'); } }
-    ]);
-    enableInput(true, 'Эсвэл "зураггүй" гэж бичих…');
-    return;
-  }
-  if (S.mode === 'partPhoto') { partConfirm(); return; }
+  if (S.mode === 'partUrg') { S.part.urg = t.replace(/^[🔴🟡🟢]\s*/u, ''); partAskPhoto_(); return; }
+  if (S.mode === 'partPhoto') { partAskNote_(); return; }
+  if (S.mode === 'partNote') { S.part.note = t; partConfirm(); return; }
 }
 
 /* Асуулгүй шууд хадгална (алдагдал 0). Буруу бол жолооч менежерт бичнэ. */
 function partConfirm() {
   var p = S.part; if (!p) return;
+  if (S.mode === 'partPhoto') { partAskNote_(); return; }
   S.mode = null; S.part = null;
-  log('Сэлбэг', p.name + ' | ' + p.qty + ' | ' + p.urg, p.photo || '');
-  flushLog();
-  var urgent = /яаралтай/i.test(p.urg);
-  api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: (urgent ? '🔴 ЯАРАЛТАЙ ' : '') + '🔧 Сэлбэгийн хүсэлт\nСэлбэг: ' + p.name + '\nТоо: ' + p.qty + '\nЯаралтай: ' + p.urg, photo: p.photo || '' }], null, function () {});
-  bot('Бүртгэлээ ✅\n🔧 ' + p.name + ' · ' + p.qty + ' ш · ' + p.urg + (p.photo ? ' · 📷' : '') +
-    '\n' + (urgent ? 'Менежерт яаралтай гэж мэдэгдлээ.' : 'Менежерт мэдэгдлээ.') + ' Буруу бол энд бичээрэй.', 'ok');
-  quick([{ label: '🔧 Өөр сэлбэг нэмэх', fn: partsStart }]);
+  var note = (p.note || '').replace(/\|/g, '/');
+  var fix = p.kind === 'fix';
+  if (fix) {
+    log('Засвар', p.name + ' | ' + p.qty + ' | ' + note, p.photo || '');
+    flushLog();
+    api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: '🛠 Засвар хийсэн\nСэлбэг/засвар: ' + p.name + '\nТоо: ' + p.qty + (note ? '\nТэмдэглэл: ' + note : ''), photo: p.photo || '' }], null, function () {});
+    bot('Засварыг бүртгэлээ ✅\n🛠 ' + p.name + ' · ' + p.qty + ' ш' + (p.photo ? ' · 📷' : '') + (note ? '\n📝 ' + note : '') +
+      '\nМенежерт мэдэгдлээ. Буруу бол энд бичээрэй.', 'ok');
+    quick([{ label: '🛠 Өөр засвар нэмэх', fn: fixStart }]);
+  } else {
+    log('Сэлбэг', p.name + ' | ' + p.qty + ' | ' + p.urg + ' | ' + note, p.photo || '');
+    flushLog();
+    var urgent = /яаралтай/i.test(p.urg);
+    api('sendMessageToManager', [{ driver: S.driver, car: S.car, text: (urgent ? '🔴 ЯАРАЛТАЙ ' : '') + '🔧 Сэлбэгийн хүсэлт\nСэлбэг: ' + p.name + '\nТоо: ' + p.qty + '\nЯаралтай: ' + p.urg + (note ? '\nТэмдэглэл: ' + note : ''), photo: p.photo || '' }], null, function () {});
+    bot('Бүртгэлээ ✅\n🔧 ' + p.name + ' · ' + p.qty + ' ш · ' + p.urg + (p.photo ? ' · 📷' : '') + (note ? '\n📝 ' + note : '') +
+      '\n' + (urgent ? 'Менежерт яаралтай гэж мэдэгдлээ.' : 'Менежерт мэдэгдлээ.') + ' Буруу бол энд бичээрэй.', 'ok');
+    quick([{ label: '🔧 Өөр сэлбэг нэмэх', fn: partsStart }]);
+  }
   enableInput(true);
 }
 function onPartPhoto(res) {
