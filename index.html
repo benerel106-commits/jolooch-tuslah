@@ -13,6 +13,19 @@
 <meta name="apple-mobile-web-app-title" content="Туслах">
 <script>
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+/* Дүрс дээрх тэмдэг (badge): баримт явуулахад арилгана, өчигдрийнх үлдсэн бол арилгана */
+function swMsg(m) {
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function (reg) {
+      var w = navigator.serviceWorker.controller || reg.active; if (w) w.postMessage(m);
+    }).catch(function () {});
+  } catch (e) {}
+}
+function clearBadge() {
+  try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {}
+  swMsg('clearBadge');
+}
+swMsg('checkBadge');
 var deferredInstall = null;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
 window.addEventListener('load', function () {
@@ -550,6 +563,7 @@ function onHab(res) {
   log('ХАБ', 'Өдрийн аюулгүй ажиллагааны зааварчилгаа (гарын үсэгтэй)', res.photo || '');
   flushLog();
   store('hab_date', today());
+  clearBadge();
   bot('ХАБ-ын зааварчилгааны зургийг хүлээн авлаа ✅ Аюулгүй ажиллаарай, ' + S.first + '!', 'ok');
   enableInput(true);
 }
@@ -634,6 +648,7 @@ function onReceipt(res) {
   if (res.status === 'confirm' && isDuplicate(res)) {
     quick([]);
     bot('Энэ баримт өмнө нь бүртгэгдсэн байна ✅ Дахин бүртгэхгүй, санаа зоволтгүй, ' + S.first + '!', 'ok');
+    clearBadge();
     log('Систем', 'Давхар баримт хадгалаагүй: ' + (res.problems || []).filter(function (x) { return x.indexOf('Давхар') === 0; }).join('; '), S.lastPhoto);
     enableInput(true); return;
   }
@@ -777,6 +792,7 @@ function finishReceipt(confirmed, comment, after) {
   enableInput(false); typing(true);
   api('saveReceipt', [token, confirmed, comment], function (r) {
     typing(false); S.token = null;
+    clearBadge();
     if (r.status === 'Шалгах') bot('Бүртгэчихлээ. Цөөн зүйлийг менежер нягталж үзнэ 👍 Баярлалаа, ' + S.first + '!', 'warn');
     else bot('Бүртгэчихлээ ✅ Баярлалаа, ' + S.first + '!', 'ok');
     if (after) after();
