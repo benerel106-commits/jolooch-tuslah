@@ -938,5 +938,28 @@ if (window.INIT && window.INIT.drivers) start(window.INIT);
 else { typing(true); api('getInitData', [], function (d) { typing(false); start(d); }); }
 })();
 </script>
+<!-- Шинэ апп руу орох товч: 2026-12-27 00:00-оос (Улаанбаатар) өөрөө гарна. Түүнээс өмнө юу ч харагдахгүй.
+     Хасах бол энэ хэсгийг бүхэлд нь устгана. Огноог өөрчлөх бол EHLEH-ийг солино. -->
+<script>
+(function () {
+  var EHLEH = Date.parse('2026-12-27T00:00:00+08:00'), HAYAG = 'https://jolooch.hotail.mn/';
+  function tovch() {
+    if (Date.now() < EHLEH || document.getElementById('shineApp')) return;
+    var d = document.createElement('div'); d.id = 'shineApp';
+    d.style.cssText = 'flex:none;background:#fff4e0;border-bottom:1px solid #f2c14e;padding:10px 12px;text-align:center;font-size:14px;line-height:1.4;color:#222';
+    // WeChat дотор нээвэл тусдаа утас гэж бүртгэгддэг тул тэнд холбоос биш, хаягийг нь харуулна
+    if (/MicroMessenger/i.test(navigator.userAgent)) {
+      d.innerHTML = '<b>Шинэ апп гарлаа</b><br>Chrome эсвэл Safari нээгээд энэ хаягийг бичнэ үү:<br><b style="font-size:18px">jolooch.hotail.mn</b>';
+    } else {
+      d.innerHTML = '<a href="' + HAYAG + '" target="_blank" rel="noopener" style="display:block;background:#0d4654;color:#fff;text-decoration:none;font-weight:700;font-size:17px;padding:13px;border-radius:12px">Шинэ апп руу орох</a>' +
+        '<div style="margin-top:6px">12-28-наас баримтаа зөвхөн шинэ аппаар явуулна</div>';
+    }
+    document.body.insertBefore(d, document.body.firstChild);
+  }
+  tovch();
+  // Аппыг хаахгүй орхисон утсанд ч 27-нд буцаж ороход нь гарна
+  document.addEventListener('visibilitychange', tovch);
+})();
+</script>
 </body>
 </html>
