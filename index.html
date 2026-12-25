@@ -938,11 +938,11 @@ if (window.INIT && window.INIT.drivers) start(window.INIT);
 else { typing(true); api('getInitData', [], function (d) { typing(false); start(d); }); }
 })();
 </script>
-<!-- Шинэ апп руу орох товч: 2026-12-27 00:00-оос (Улаанбаатар) өөрөө гарна. Түүнээс өмнө юу ч харагдахгүй.
+<!-- Шинэ апп руу орох товч: 2026-12-25 15:00-оос (Улаанбаатар) харагдана. Түүнээс өмнө юу ч харагдахгүй.
      Хасах бол энэ хэсгийг бүхэлд нь устгана. Огноог өөрчлөх бол EHLEH-ийг солино. -->
 <script>
 (function () {
-  var EHLEH = Date.parse('2026-12-27T00:00:00+08:00'), HAYAG = 'https://jolooch.hotail.mn/';
+  var EHLEH = Date.parse('2026-12-25T15:00:00+08:00'), HAYAG = 'https://jolooch.hotail.mn/';
   function tovch() {
     if (Date.now() < EHLEH || document.getElementById('shineApp')) return;
     var d = document.createElement('div'); d.id = 'shineApp';
@@ -957,7 +957,7 @@ else { typing(true); api('getInitData', [], function (d) { typing(false); start(
     document.body.insertBefore(d, document.body.firstChild);
   }
   tovch();
-  // Аппыг хаахгүй орхисон утсанд ч 27-нд буцаж ороход нь гарна
+  // Аппыг хаахгүй орхисон утсанд ч буцаж ороход нь гарна
   document.addEventListener('visibilitychange', tovch);
 })();
 </script>
